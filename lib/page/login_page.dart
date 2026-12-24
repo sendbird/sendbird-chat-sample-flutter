@@ -20,10 +20,13 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final textEditingController = TextEditingController();
+  final textEditingControllerForUserId = TextEditingController();
+  final textEditingControllerForAccessToken = TextEditingController();
 
-  bool? isLoginUserId;
+  bool isAutoLoggingIn = true;
   bool useCollectionCaching = AppPrefs.defaultUseCollectionCaching;
+  bool isLoggingIn = false;
+  String? errorMessage;
 
   @override
   void initState() {
@@ -35,31 +38,92 @@ class _LoginPageState extends State<LoginPage> {
     PushManager.removeBadge();
 
     final loginUserId = await UserPrefs.getLoginUserId();
+    final loginAccessToken = await UserPrefs.getLoginAccessToken();
     final useCaching = AppPrefs().getUseCollectionCaching();
+    if (!mounted) return;
 
-    setState(() {
-      isLoginUserId = (loginUserId != null);
-      useCollectionCaching = useCaching;
-    });
+    setState(() => useCollectionCaching = useCaching);
 
-    if (loginUserId != null) {
-      _login(loginUserId);
+    bool isLoggedIn = false;
+    try {
+      if (loginUserId != null) {
+        textEditingControllerForUserId.text = loginUserId;
+        isLoggedIn = await _login(
+          loginUserId,
+          loginAccessToken ?? '',
+          isAutoLogin: true,
+        );
+      }
+    } finally {
+      if (!isLoggedIn && mounted) {
+        setState(() => isAutoLoggingIn = false);
+      }
     }
   }
 
-  Future<void> _login(String userId) async {
-    final isGranted = await PushManager.requestPermission();
-    if (isGranted) {
-      await SendbirdChat.init(
-        appId: yourAppId,
-        options: SendbirdChatOptions(
-          useCollectionCaching: useCollectionCaching,
-        ),
-      );
+  bool _isRefusedToken(Object error) {
+    return error is InvalidAccessTokenException ||
+        error is AccessTokenRevokedException;
+  }
 
-      await SendbirdChat.connect(userId);
+  Future<bool> _login(
+    String userId,
+    String accessToken, {
+    bool isAutoLogin = false,
+  }) async {
+    if (isLoggingIn) return false;
+
+    setState(() {
+      isLoggingIn = true;
+      errorMessage = null;
+    });
+
+    try {
+      final isGranted = await PushManager.requestPermission();
+      if (!isGranted) {
+        Fluttertoast.showToast(
+          msg: 'The permission was not granted regarding push notifications.',
+          gravity: ToastGravity.CENTER,
+          toastLength: Toast.LENGTH_LONG,
+        );
+        return false;
+      }
+
+      if (accessToken.isEmpty && userId == await UserPrefs.getLoginUserId()) {
+        accessToken = await UserPrefs.getLoginAccessToken() ?? '';
+      }
+
+      try {
+        await SendbirdChat.init(
+          appId: yourAppId,
+          options: SendbirdChatOptions(
+            useCollectionCaching: useCollectionCaching,
+          ),
+        );
+
+        await SendbirdChat.connect(
+          userId,
+          accessToken: accessToken.isEmpty ? null : accessToken,
+        );
+      } catch (e) {
+        debugPrint('[Login][Error] ${e.toString()}');
+        if (isAutoLogin && _isRefusedToken(e)) {
+          await UserPrefs.removeLoginUserId();
+          await UserPrefs.removeLoginAccessToken();
+        }
+        if (mounted) {
+          setState(() {
+            errorMessage =
+                'Login failed. Check the application ID, user ID, and access token.';
+          });
+        }
+        return false;
+      }
+
+      textEditingControllerForAccessToken.clear();
 
       await UserPrefs.setLoginUserId();
+      await UserPrefs.setLoginAccessToken(accessToken);
       if (SendbirdChat.getPendingPushToken() != null) {
         await PushManager.registerPushToken();
       }
@@ -68,18 +132,18 @@ class _LoginPageState extends State<LoginPage> {
       if ((await PushManager.checkPushNotification()) == false) {
         Get.offAndToNamed('/main');
       }
-    } else {
-      Fluttertoast.showToast(
-        msg: 'The permission was not granted regarding push notifications.',
-        gravity: ToastGravity.CENTER,
-        toastLength: Toast.LENGTH_LONG,
-      );
+      return true;
+    } finally {
+      if (mounted) {
+        setState(() => isLoggingIn = false);
+      }
     }
   }
 
   @override
   void dispose() {
-    textEditingController.dispose();
+    textEditingControllerForUserId.dispose();
+    textEditingControllerForAccessToken.dispose();
     super.dispose();
   }
 
@@ -97,11 +161,7 @@ class _LoginPageState extends State<LoginPage> {
         ),
         actions: const [],
       ),
-      body: isLoginUserId != null
-          ? isLoginUserId!
-              ? Container()
-              : _loginBox()
-          : Container(),
+      body: isAutoLoggingIn ? Container() : _loginBox(),
     );
   }
 
@@ -110,21 +170,38 @@ class _LoginPageState extends State<LoginPage> {
       padding: const EdgeInsets.all(8.0),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Widgets.textField(textEditingController, 'User ID'),
-              ),
-              const SizedBox(width: 8.0),
-              ElevatedButton(
-                onPressed: () async {
-                  if (textEditingController.value.text.isEmpty) return;
-                  _login(textEditingController.value.text);
-                },
-                child: const Text('Login'),
-              ),
-            ],
+          Widgets.textField(textEditingControllerForUserId, 'User ID'),
+          const SizedBox(height: 8.0),
+          Widgets.textField(
+            textEditingControllerForAccessToken,
+            'Access token',
+            obscureText: true,
           ),
+          const SizedBox(height: 8.0),
+          SizedBox(
+            width: double.maxFinite,
+            child: ElevatedButton(
+              onPressed: isLoggingIn
+                  ? null
+                  : () {
+                      final userId =
+                          textEditingControllerForUserId.value.text.trim();
+                      final accessToken =
+                          textEditingControllerForAccessToken.value.text.trim();
+                      if (userId.isEmpty) return;
+                      _login(userId, accessToken);
+                    },
+              child: const Text('Login'),
+            ),
+          ),
+          if (errorMessage != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8.0),
+              child: Text(
+                errorMessage!,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
           if (!kIsWeb) const SizedBox(width: 8.0),
           if (!kIsWeb)
             Row(

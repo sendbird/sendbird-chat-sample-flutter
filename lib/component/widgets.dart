@@ -40,9 +40,13 @@ class Widgets {
     String labelText, {
     int? maxLines,
     FocusNode? focusNode,
+    bool obscureText = false,
   }) {
     return TextField(
       controller: controller,
+      obscureText: obscureText,
+      enableSuggestions: !obscureText,
+      autocorrect: !obscureText,
       decoration: InputDecoration(
         enabledBorder: const OutlineInputBorder(
           borderSide: BorderSide(color: Colors.purple),

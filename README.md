@@ -24,30 +24,33 @@ The minimum requirements for the Chat SDK for Flutter are:
 
 ## Setup
 
-Set `yourAppId` in [lib/main.dart](https://github.com/sendbird/sendbird-chat-sample-flutter/blob/master/lib/main.dart) to your Sendbird application ID. To get the ID of your Sendbird application, sign in to the [Sendbird Dashboard](https://dashboard.sendbird.com), select the application, go to **Settings > Application > General**, and then check the Application ID.
+The sample comes with the ID of a shared sample application in `yourAppId`. To try messaging with it, log in as `sample-alice` on one device and `sample-bob` on another, and leave **Access token** empty. Use test data only, because other people can access these users and their messages.
 
-### Allow the sample to connect
+To use your own Sendbird application, set `yourAppId` in [lib/main.dart](https://github.com/sendbird/sendbird-chat-sample-flutter/blob/master/lib/main.dart) to your Sendbird application ID. To get the ID of your Sendbird application, sign in to the [Sendbird Dashboard](https://dashboard.sendbird.com), select the application, go to **Settings > Application > General**, and then check the Application ID.
 
-For security, new Sendbird applications turn off two things by default: logging in without an access token, and retrieving the user list. This sample needs both, so turn them on only in a **test application**.
+### Create test users and access tokens
 
-In the [Sendbird Dashboard](https://dashboard.sendbird.com), select your application, go to **Settings > Application > Security**, and change:
+The sample logs in with a user ID and an access token. New Sendbird applications require an access token by default (**Settings > Application > Security > Access token permission > Deny login**), so keep that setting and create two test users with an access token in a **test application**.
 
-1. **Access token permission**: select **Read & Write**, so the sample can log in with only a user ID.
-2. **Access control list**: turn on **Allow retrieving user list**, so the sample can show users to invite.
-
-Select **Save** in each section.
-
-Or use the [Sendbird CLI](https://tools.docs.sendbird.com/readme/quickstart) 0.7.0 or later, which requires Node.js 22.23.4+ (22.x) or 24.22.1+ (24.x). In `sendbird setup`, select your **test application** and save it as the default, because the next commands change that application.
+Use the [Sendbird CLI](https://tools.docs.sendbird.com/readme/quickstart) 0.7.0 or later, which requires Node.js 22.23.4+ (22.x) or 24.22.1+ (24.x). In `sendbird setup`, select the application you use for this sample and save it as the default.
 
 ```bash
 npm install -g @sendbird/cli@latest
 sendbird setup
-sendbird app auth-policy set --guest-user-policy 0 --yes
-sendbird app sdk-acl set --allow-user-list-from-sdk true --yes
+sendbird chat user create --user-id sample-alice --nickname "Sample Alice" --profile-url "" --issue-access-token true --secret-output ~/sample-alice.json --yes
+sendbird chat user create --user-id sample-bob --nickname "Sample Bob" --profile-url "" --issue-access-token true --secret-output ~/sample-bob.json --yes
 ```
 
-To turn them off again, run the last two commands with `--guest-user-policy 2` and `--allow-user-list-from-sdk false`.
+Each command saves the user to a new file in your home directory. Open the file, and use the `access_token` value to log in. To chat between the two users, log in as the other user on a second device or emulator.
 
-A user who has been issued a token always needs it, so log in with a user ID that has none.
+The group channel pages show the users in `testUsers` in [lib/utils/test_users.dart](https://github.com/sendbird/sendbird-chat-sample-flutter/blob/master/lib/utils/test_users.dart) when you create a channel or invite members. If you create users with other IDs, change `testUsers` to match.
 
-> **Warning**: With these settings, anyone who has your application ID can log in as any user who has no token, and can list your users. Don't use them in production. Select **Deny login**, turn off **Allow retrieving user list**, and authenticate users with a token.
+To get a token for an existing user, run the following command. It replaces the user's current token. The output file must not exist yet, so use a new file name each time.
+
+```bash
+sendbird chat user token issue --id USER_ID --secret-output ~/USER_ID-token.json --yes
+```
+
+The sample saves the access token on the device after a successful login and logs in automatically when the app restarts. Logging out deletes it. The sample does this because it has no server. **In production, get user tokens from your own server**, and don't put an access token in source code or in other files in the project.
+
+If you leave **Access token** empty, the sample logs in with only the user ID, or with the saved access token if the user ID is the one saved on the device. Logging in with only the user ID works only in an application that allows logging in without a token.

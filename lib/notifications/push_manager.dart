@@ -107,17 +107,15 @@ class PushManager {
     final data =
         await Push.instance.notificationTapWhichLaunchedAppFromTerminated;
     if (data != null) {
-      result = true;
-
       if (data['payload'] != null) {
         // Foreground
-        PushManager.moveToPageRelatedToPush(
+        result = PushManager.moveToPageRelatedToPush(
           data['payload'].toString(),
           offCurrentPage: true,
         );
       } else {
         // Background
-        PushManager.moveToPageRelatedToPush(
+        result = PushManager.moveToPageRelatedToPush(
           jsonEncode(data['sendbird']),
           offCurrentPage: true,
         );
