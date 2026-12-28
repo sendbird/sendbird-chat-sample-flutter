@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class UserPrefs {
   static const String prefLoginUserId = 'prefLoginUserId';
+  static const String prefLoginAccessToken = 'prefLoginAccessToken';
 
   static Future<bool> setLoginUserId() async {
     bool result = false;
@@ -24,6 +25,24 @@ class UserPrefs {
   static Future<bool> removeLoginUserId() async {
     final prefs = await SharedPreferences.getInstance();
     return await prefs.remove(prefLoginUserId);
+  }
+
+  static Future<bool> setLoginAccessToken(String accessToken) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (accessToken.isEmpty) {
+      return await prefs.remove(prefLoginAccessToken);
+    }
+    return await prefs.setString(prefLoginAccessToken, accessToken);
+  }
+
+  static Future<String?> getLoginAccessToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(prefLoginAccessToken);
+  }
+
+  static Future<bool> removeLoginAccessToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return await prefs.remove(prefLoginAccessToken);
   }
 
   static Future<bool> setUserPushOn(bool isPushOn) async {

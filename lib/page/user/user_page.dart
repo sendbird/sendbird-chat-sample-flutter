@@ -60,6 +60,7 @@ class _UserPageState extends State<UserPage> {
     await PushManager.unregisterPushTokenAll();
     await UserPrefs.removeUserPushOn();
     await UserPrefs.removeLoginUserId();
+    await UserPrefs.removeLoginAccessToken();
     await SendbirdChat.disconnect();
     await SendbirdChatWidget.clearCachedNotificationInfo();
 
